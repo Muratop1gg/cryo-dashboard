@@ -10,6 +10,8 @@ import {
 } from 'recharts';
 import { useApi } from "./hooks/useApi";
 import PWDDialog from "./components/PWDDialog";
+import ZigbeePairDialog from "./components/ZigbeePairDialog";
+import { getZigbeeStatus } from "./lib/api";
 import { WS } from "./lib/api";
 import { EventGroup } from "./lib/events";
 import { ToastManager } from "./components/ToastManager";
@@ -78,6 +80,30 @@ export default function App() {
   const [isTimerPaused, setIsTimerPaused] = useState<boolean>(false);
   const [isChartActive, setIsChartActive] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState<boolean>(false);
+  const [isZigbeeOnboardingOpen, setIsZigbeeOnboardingOpen] = useState<boolean>(false);
+
+  // Первый запуск: как только zigbee2mqtt поднялся, а пульт ещё не привязан,
+  // показываем экран привязки пульта. Один раз за загрузку страницы.
+  useEffect(() => {
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const check = async () => {
+      try {
+        const s = await getZigbeeStatus();
+        if (cancelled) return;
+        if (s.remote) return; // пульт уже есть — онбординг не нужен
+        if (s.bridge_state === "online") {
+          setIsZigbeeOnboardingOpen(true);
+          return;
+        }
+      } catch {
+        // бэкенд ещё не готов
+      }
+      if (!cancelled) timer = setTimeout(check, 5000);
+    };
+    check();
+    return () => { cancelled = true; if (timer) clearTimeout(timer); };
+  }, []);
   const [currentMode, setCurrentMode] = useState<string>("ПРОСТОЙ");
   const [toastEvents, setToastEvents] = useState<ToastEvent[]>([]);
   const eventUidRef = useRef(0);
@@ -416,6 +442,7 @@ export default function App() {
       </div>
       <ToastManager events={toastEvents} />
       <PWDDialog open={isMenuOpen} onOpenChange={() => { setIsMenuOpen(false) }} />
+      <ZigbeePairDialog open={isZigbeeOnboardingOpen} onOpenChange={() => setIsZigbeeOnboardingOpen(false)} />
     </div >
   );
 }

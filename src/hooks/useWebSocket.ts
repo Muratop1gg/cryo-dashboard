@@ -2,7 +2,23 @@ import { useState, useEffect, useRef } from "react";
 import { WS } from "@/lib/api";
 
 // WebSocket URL
-const WS_URL = import.meta.env.VITE_WS_URL || "ws://localhost:8080/ws";
+// По умолчанию — тот же хост, что и страница (production, один порт 8080).
+// В dev-режиме Vite (5173) — localhost:8080.
+function resolveWsUrl(): string {
+  const fromEnv = import.meta.env.VITE_WS_URL;
+  if (fromEnv) return fromEnv;
+
+  if (typeof window !== "undefined" && /^https?:$/.test(window.location.protocol)) {
+    const port = window.location.port;
+    const host = port === "5173" || port === "4173" ? "localhost:8080" : window.location.host;
+    const scheme = window.location.protocol === "https:" ? "wss" : "ws";
+    return `${scheme}://${host}/ws`;
+  }
+
+  return "ws://localhost:8080/ws";
+}
+
+const WS_URL = resolveWsUrl();
 
 export function useWebSocket(
   onEvent?: (event: WS.Event) => void
