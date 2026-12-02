@@ -419,3 +419,15 @@ export async function setZigbeeRemote(ieee_address: string): Promise<Zigbee.Stat
 export async function unbindZigbeeRemote(): Promise<Zigbee.Status> {
     return apiRequest<Zigbee.Status>(`/api/zigbee/remote`, { method: 'DELETE' });
 }
+
+
+// ========== ПАРОЛЬ НАСТРОЕК ==========
+
+/** Проверить пароль меню настроек (задаётся установщиком). */
+export async function checkSettingsPassword(password: string): Promise<boolean> {
+    const res = await apiRequest<{ accepted: boolean }>(`/api/settings-auth`, {
+        method: 'POST',
+        body: JSON.stringify({ password })
+    });
+    return !!res.accepted;
+}

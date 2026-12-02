@@ -1,6 +1,7 @@
 import React from 'react'
 import Dialog from './Dialog'
 import SettingsMenu from './SettingsMenu'
+import { checkSettingsPassword } from '../lib/api'
 
 interface SettingsMenuProps {
     open?: boolean
@@ -12,7 +13,11 @@ function PWDDialog({ open = false, onOpenChange }: SettingsMenuProps) {
     const [isMenuOpen, setIsMenuOpen] = React.useState<boolean>(false)
     const inputRef = React.useRef<HTMLInputElement>(null)
 
-    const accept = import.meta.env.VITE_SETTINGS_PASSWORD || "admin"
+    // Пароль задаётся установщиком и проверяется бэкендом. Сборочный
+    // VITE_SETTINGS_PASSWORD — только запасной вариант для старого бэкенда
+    // без /api/settings-auth.
+    const fallback = import.meta.env.VITE_SETTINGS_PASSWORD || "admin"
+    const latestInput = React.useRef('')
 
     const handleOpenChange = () => {
         // Если меню открыто, не даем закрыть диалог с паролем
@@ -31,10 +36,22 @@ function PWDDialog({ open = false, onOpenChange }: SettingsMenuProps) {
     }
 
     React.useEffect(() => {
-        if (input === accept) {
-            setIsMenuOpen(true)
-            setInput('')
-        }
+        latestInput.current = input
+        if (!input) return
+        const attempt = input
+        const timer = setTimeout(async () => {
+            let accepted: boolean
+            try {
+                accepted = await checkSettingsPassword(attempt)
+            } catch (err) {
+                accepted = err instanceof Error && err.message.startsWith('API Error 404') && attempt === fallback
+            }
+            if (accepted && latestInput.current === attempt) {
+                setIsMenuOpen(true)
+                setInput('')
+            }
+        }, 150)
+        return () => clearTimeout(timer)
     }, [input])
 
     // Фокус при открытии
