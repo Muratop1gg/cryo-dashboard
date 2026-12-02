@@ -6,6 +6,7 @@ import WiFiDialog from "./WiFiDialog";
 import LEDDialog from "./LEDDialog";
 import Button from "./button";
 import UnlockDialog from "./UnlockDialog";
+import ZigbeePairDialog from "./ZigbeePairDialog";
 import { Loader2 } from "lucide-react";
 import { useApi } from "../hooks/useApi";
 import * as api from "../lib/api";
@@ -33,6 +34,7 @@ function SettingsMenu({ open = false, onOpenChange }: SettingsMenuProps) {
     const [wifiOpen, setIsWiFiOpen] = useState(false);
     const [ledOpen, setIsLEDOpen] = useState(false);
     const [unlockOpen, setIsUnlockOpen] = useState(false);
+    const [zigbeeOpen, setIsZigbeeOpen] = useState(false);
 
     // Состояния загрузки и ошибок
     const [loading, setLoading] = useState(false);
@@ -740,7 +742,7 @@ function SettingsMenu({ open = false, onOpenChange }: SettingsMenuProps) {
                                                     <span className="ml-2 text-yellow-400">●</span>
                                                 }
                                             </Button>
-                                            <Button className="w-full" disabled>Привязать контроллер / пульт</Button>
+                                            <Button className="w-full" onClick={() => setIsZigbeeOpen(true)}>Привязать Zigbee-пульт</Button>
                                         </div>
                                         <div className="border border-white/18 my-3" />
                                         <div className="gap-4 mt-6 flex justify-end">
@@ -782,6 +784,7 @@ function SettingsMenu({ open = false, onOpenChange }: SettingsMenuProps) {
                 onColorSave={handleColorSave}
             />
             <UnlockDialog onOpenChange={handleUnlockDialog} open={unlockOpen} />
+            <ZigbeePairDialog onOpenChange={() => setIsZigbeeOpen(false)} open={zigbeeOpen} />
         </>
     );
 }

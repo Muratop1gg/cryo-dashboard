@@ -1,7 +1,23 @@
 // api.ts
 
 // ========== БАЗОВЫЙ URL ==========
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
+// В production фронтенд раздаёт тот же бэкенд (порт 8080), поэтому по
+// умолчанию берём origin страницы — тогда киоск работает и по localhost,
+// и по IP машины. В dev-режиме Vite (5173) ходим на localhost:8080.
+function resolveApiBaseUrl(): string {
+    const fromEnv = import.meta.env.VITE_API_URL;
+    if (fromEnv) return fromEnv;
+
+    if (typeof window !== "undefined" && /^https?:$/.test(window.location.protocol)) {
+        const port = window.location.port;
+        if (port === "5173" || port === "4173") return "http://localhost:8080";
+        return window.location.origin;
+    }
+
+    return "http://localhost:8080";
+}
+
+const API_BASE_URL = resolveApiBaseUrl();
 
 // ========== ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ==========
 async function apiRequest<T>(
@@ -325,4 +341,81 @@ export async function CheckUnlockCode(code: string): Promise<POST.CheckUnlockCod
         method: 'POST',
         body: JSON.stringify({ code } as POST.CheckUnlockCode)
     });
+}
+
+// ========== ZIGBEE: ПРИВЯЗКА ПУЛЬТА ==========
+
+export namespace Zigbee {
+    export interface Device {
+        ieee_address: string
+        friendly_name?: string
+        type?: string
+        model?: string
+        vendor?: string
+        description?: string
+        interview_completed?: boolean
+    }
+
+    export interface Candidate extends Device {
+        status: "joined" | "interviewing" | "ready" | "failed"
+        seen_at?: number
+        last_action?: string
+    }
+
+    export interface Remote {
+        ieee_address: string
+        friendly_name: string
+        model?: string
+        vendor?: string
+        description?: string
+        paired_at?: number
+    }
+
+    export interface Status {
+        mqtt_connected: boolean
+        bridge_state: "online" | "offline" | "unknown" | string
+        z2m_version?: string
+        coordinator: {
+            type?: string
+            ieee_address?: string
+            adapter?: string
+            port?: string
+        }
+        permit_join: boolean
+        permit_join_remaining: number
+        pairing: {
+            active: boolean
+            remaining: number
+            candidates: Candidate[]
+            error?: string | null
+        }
+        remote: Remote | null
+        devices: Device[]
+    }
+}
+
+export async function getZigbeeStatus(): Promise<Zigbee.Status> {
+    return apiRequest<Zigbee.Status>(`/api/zigbee/status`);
+}
+
+export async function startZigbeePairing(duration = 254): Promise<Zigbee.Status> {
+    return apiRequest<Zigbee.Status>(`/api/zigbee/pairing/start`, {
+        method: 'POST',
+        body: JSON.stringify({ duration })
+    });
+}
+
+export async function stopZigbeePairing(): Promise<Zigbee.Status> {
+    return apiRequest<Zigbee.Status>(`/api/zigbee/pairing/stop`, { method: 'POST' });
+}
+
+export async function setZigbeeRemote(ieee_address: string): Promise<Zigbee.Status> {
+    return apiRequest<Zigbee.Status>(`/api/zigbee/remote`, {
+        method: 'POST',
+        body: JSON.stringify({ ieee_address })
+    });
+}
+
+export async function unbindZigbeeRemote(): Promise<Zigbee.Status> {
+    return apiRequest<Zigbee.Status>(`/api/zigbee/remote`, { method: 'DELETE' });
 }
